@@ -64,6 +64,14 @@ Each heartbeat includes:
 }
 ```
 
+## Privacy
+
+- **Records:** on each heartbeat, the active file path (absolute and project-relative), language, project, workspace name, git branch, git dirty-file count, git `origin` remote URL, cursor line/column, open editor file names, debug state, and the active terminal's name and working directory plus all terminal names. It does not record file contents, keystrokes or terminal commands.
+- **Where it goes:** heartbeats are sent through the bundled aw-client-js to your local ActivityWatch server (the extension's dashboard link is `http://localhost:5600`); this extension adds no other network destination.
+- **Stored in:** the ActivityWatch bucket `aw-watcher-vscode_<hostname>`.
+- **Delete:** remove that bucket in the ActivityWatch web UI (Buckets, then delete), or `curl -X DELETE "http://localhost:5600/api/0/buckets/aw-watcher-vscode_<hostname>?force=1"`.
+- **Shared or work machines:** tell anyone whose activity is tracked that this extension is installed and what it records.
+
 ## Installation
 
 ### From Source
