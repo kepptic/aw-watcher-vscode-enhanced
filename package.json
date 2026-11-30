@@ -2,7 +2,7 @@
     "name": "aw-watcher-vscode-enhanced",
     "displayName": "ActivityWatch VS Code Enhanced",
     "description": "Enhanced editor watcher for ActivityWatch — tracks files, terminals, git, debugging, and more.",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "repository": {
         "type": "git",
         "url": "https://github.com/kepptic/aw-watcher-vscode-enhanced"
@@ -58,6 +58,12 @@
                     "type": "number",
                     "default": 1,
                     "description": "Maximum heartbeats sent per second."
+                },
+                "aw-watcher-vscode.serverUrl": {
+                    "type": "string",
+                    "default": "http://127.0.0.1:5600",
+                    "scope": "machine",
+                    "description": "ActivityWatch server URL. Uses 127.0.0.1 rather than localhost because aw-server-rust listens on IPv4 only."
                 }
             }
         }

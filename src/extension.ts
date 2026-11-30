@@ -93,7 +93,18 @@ class ActivityWatch {
       eventType: "app.editor.activity",
     };
     this._bucket.id = `${this._bucket.clientName}_${this._bucket.hostName}`;
-    this._client = new AWClient(this._bucket.clientName, { testing: false });
+    // Use an explicit IPv4 address: newer aw-server-rust binds 127.0.0.1 only,
+    // and Node resolves "localhost" to ::1 first, which fails after upgrades.
+    // Read only the user-level value: a workspace's .vscode/settings.json must
+    // not be able to redirect activity data to another server.
+    const urlSetting = workspace
+      .getConfiguration("aw-watcher-vscode")
+      .inspect<string>("serverUrl");
+    const serverUrl = urlSetting?.globalValue || "http://127.0.0.1:5600";
+    this._client = new AWClient(this._bucket.clientName, {
+      testing: false,
+      baseURL: serverUrl.replace(/\/+$/, ""),
+    });
 
     // Status bar indicator (right side, low priority so it doesn't crowd)
     this._statusBar = window.createStatusBarItem(StatusBarAlignment.Right, 10);
@@ -148,7 +159,18 @@ class ActivityWatch {
     this._disposable = Disposable.from(...subscriptions);
   }
 
+  private _retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private _errorShown: boolean = false;
+
   public init() {
+    this._ensureBucket();
+    this.initGit().then((res) => (this._git = res));
+    this.loadConfigurations();
+  }
+
+  // Retries until the server is reachable, so an ActivityWatch upgrade or
+  // restart (app replaced in /Applications) recovers without reloading VS Code.
+  private _ensureBucket() {
     this._client
       .ensureBucket(
         this._bucket.id,
@@ -162,20 +184,22 @@ class ActivityWatch {
             : "[ActivityWatch Enhanced] Created bucket"
         );
         this._bucketCreated = true;
+        this._errorShown = false;
         this._updateStatusBar("active");
       })
       .catch((err) => {
-        this._handleError(
-          "Couldn't create Bucket. Is the ActivityWatch server running?",
-          true
-        );
+        if (!this._errorShown) {
+          this._handleError(
+            "Couldn't create Bucket. Is the ActivityWatch server running? Retrying every 15s.",
+            true
+          );
+          this._errorShown = true;
+        }
         this._bucketCreated = false;
         this._updateStatusBar("error");
         console.error(err);
+        this._retryTimer = setTimeout(() => this._ensureBucket(), 15000);
       });
-
-    this.initGit().then((res) => (this._git = res));
-    this.loadConfigurations();
   }
 
   private async initGit() {
@@ -216,6 +240,7 @@ class ActivityWatch {
 
   public dispose() {
     if (this._heartbeatTimer) clearInterval(this._heartbeatTimer);
+    if (this._retryTimer) clearTimeout(this._retryTimer);
     this._statusBar.dispose();
     this._disposable.dispose();
   }
@@ -380,9 +405,17 @@ class ActivityWatch {
         console.log("[ActivityWatch Enhanced] Heartbeat:", event.data.file);
         this._updateStatusBar("heartbeat");
       })
-      .catch(({ err }: { err: unknown }) => {
+      .catch((err: unknown) => {
         console.error("[ActivityWatch Enhanced] Heartbeat error:", err);
         this._updateStatusBar("error");
+        // Server went away (e.g. ActivityWatch upgraded/restarted): stop
+        // sending and reconnect quietly; the bucket is re-ensured on return.
+        if (this._bucketCreated) {
+          this._bucketCreated = false;
+          this._errorShown = true;
+          if (this._retryTimer) clearTimeout(this._retryTimer);
+          this._retryTimer = setTimeout(() => this._ensureBucket(), 5000);
+        }
       });
   }
 

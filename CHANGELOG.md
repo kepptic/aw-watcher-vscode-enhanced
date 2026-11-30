@@ -1,5 +1,14 @@
 # Change Log
 
+### 1.0.1
+
+Survive ActivityWatch upgrades:
+
+- **Connect over IPv4**: default server URL is `http://127.0.0.1:5600`. aw-server-rust v0.14+ listens on IPv4 only, and Node resolves `localhost` to `::1` first, which caused "Couldn't create Bucket" after upgrading.
+- **Auto-reconnect**: retries every 15s when the server is down at startup, and reconnects quietly when heartbeats fail mid-session (e.g. ActivityWatch.app replaced in /Applications). No VS Code reload needed.
+- **`aw-watcher-vscode.serverUrl` setting** (machine scope, user settings only so a workspace cannot redirect activity data).
+- Fixed heartbeat error handler that discarded the real error.
+
 ### 0.7.0
 
 Rich terminal and editor context tracking:
